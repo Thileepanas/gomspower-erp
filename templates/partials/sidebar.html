@@ -1,0 +1,192 @@
+{% set user_role = session.get('role', 'MD') %}
+{% set is_admin = user_role in ['Admin', 'MD'] %}
+{% set is_gm = user_role in ['GM', 'Manager'] %}
+{% set is_bd = user_role == 'BD Executive' %}
+{% set is_accountant = user_role == 'Accountant' %}
+{% set is_store = user_role == 'Store Keeper' %}
+{% set is_site = user_role == 'Site Supervisor' %}
+{% set can_view_accounts = user_role in ['MD', 'GM', 'Accountant'] %}
+
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <img src="{{ url_for('static', filename='logo.png') }}" alt="GOMS Logo" style="max-width: 100%; height: auto; max-height: 70px; object-fit: contain; transition: 0.3s;">
+    </div>
+    <ul class="sidebar-menu">
+
+        <!-- 1. DASHBOARD -->
+        <li>
+            <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
+                <span style="font-size: 18px;">🏠</span> <span class="menu-label" style="margin-left: 10px;">Dashboard</span>
+            </a>
+        </li>
+
+        <!-- 2. BUSINESS DEVELOPMENT -->
+        {% if is_admin or is_gm or is_bd %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['leads', 'tenders', 'tender_items'] %}active{% endif %}">
+                <span style="font-size: 18px;">📈</span> <span class="menu-label" style="margin-left: 10px;">Business Dev ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('leads') }}">Lead Tracker</a></li>
+                <li><a href="{{ url_for('tenders') }}">Tender Register</a></li>
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 3. PROJECTS & OPERATIONS -->
+        {% if is_admin or is_gm or is_site or is_accountant or is_store %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['projects', 'edit_project', 'documents', 'poq', 'work_progress', 'subcon', 'margin_analysis_select', 'margin_analysis'] %}active{% endif %}">
+                <span style="font-size: 18px;">🏗️</span> <span class="menu-label" style="margin-left: 10px;">Projects & Ops ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('projects') }}">Project Master</a></li>
+                <li><a href="{{ url_for('documents') }}">📁 Document Vault</a></li>
+                {% if is_admin or is_gm or is_site or is_store %}
+                <li><a href="{{ url_for('poq') }}">BOQ (Estimate)</a></li>
+                {% endif %}
+                
+                <!-- NEW MARGIN ANALYSIS MENU -->
+                <li><a href="{{ url_for('margin_analysis_select') }}">📊 Margin Analysis</a></li>
+                
+                <li><a href="{{ url_for('work_progress') }}">Work Progress</a></li>
+                {% if can_view_accounts %}
+                <li><a href="{{ url_for('subcon') }}">Subcon Billing</a></li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 4. SUPPLY CHAIN (PROCUREMENT) -->
+        {% if is_admin or is_gm or is_store %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['indents', 'po', 'edit_po', 'print_po', 'purchases', 'edit_purchase', 'vendor_report', 'gm_approval', 'md_approval'] %}active{% endif %}">
+                <span style="font-size: 18px;">🛒</span> <span class="menu-label" style="margin-left: 10px;">Supply Chain ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('indents') }}">Material Indent</a></li>
+                <li><a href="{{ url_for('po') }}">Purchase Order (PO)</a></li>
+                <li><a href="{{ url_for('purchases') }}">Purchase Invoice</a></li>
+                <li><a href="{{ url_for('vendor_report') }}">Vendor Report</a></li>
+                {% if is_admin or is_gm %}
+                <li style="border-bottom: 1px solid rgba(255,255,255,0.1); margin: 5px 0;"></li>
+                <li><a href="{{ url_for('gm_approval') }}">GM Approvals</a></li>
+                <li><a href="{{ url_for('md_approval') }}">MD Approvals</a></li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 5. INVENTORY -->
+        {% if is_admin or is_gm or is_store or is_site %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['stock', 'material_issue', 'print_material_issue', 'stock_adjustment'] %}active{% endif %}">
+                <span style="font-size: 18px;">📦</span> <span class="menu-label" style="margin-left: 10px;">Inventory ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('stock') }}">Stock Summary</a></li>
+                <li><a href="{{ url_for('material_issue') }}">Material Issue</a></li>
+                {% if is_admin or is_gm or is_store %}
+                <li><a href="{{ url_for('stock_adjustment') }}">Stock Adjustment</a></li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 6. FINANCE & ACCOUNTS -->
+        {% if can_view_accounts %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['accounts_entry', 'credit_notes', 'general_expenses', 'client_ledger', 'bank_import', 'bank_reconciliation', 'accounts', 'company_pnl', 'import_master'] %}active{% endif %}">
+                <span style="font-size: 18px;">💰</span> <span class="menu-label" style="margin-left: 10px;">Finance & Accounts ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('accounts_entry') }}">Sales Entry</a></li>
+                <li><a href="{{ url_for('credit_notes') }}">Credit Note</a></li>
+                <li><a href="{{ url_for('general_expenses') }}">General Expenses</a></li>
+                <li style="border-bottom: 1px solid rgba(255,255,255,0.1); margin: 5px 0;"></li>
+                <li><a href="{{ url_for('client_ledger') }}">Party Ledgers</a></li>
+                <li><a href="{{ url_for('bank_import') }}">Bank Import</a></li>
+                <li><a href="{{ url_for('bank_reconciliation') }}">Bank Reconciliation</a></li>
+                <li><a href="{{ url_for('accounts') }}">Project P&L</a></li>
+                <li><a href="{{ url_for('company_pnl') }}">Company P&L</a></li>
+                <li><a href="{{ url_for('import_master') }}">Import Master Data</a></li>
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 7. HUMAN RESOURCES (HR) -->
+        {% if is_admin or is_gm or is_site or is_accountant %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['employees', 'staff_attendance', 'staff_advances', 'payroll', 'labour', 'attendance', 'attendance_report'] %}active{% endif %}">
+                <span style="font-size: 18px;">🧑‍💼</span> <span class="menu-label" style="margin-left: 10px;">Human Resources ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                {% if is_admin or is_gm %}
+                <li><a href="{{ url_for('employees') }}" style="color: #fbbf24;">👔 Employee Directory</a></li>
+                <li><a href="{{ url_for('staff_attendance') }}">🗓️ Staff Attendance</a></li>
+                <li><a href="{{ url_for('staff_advances') }}">💰 Staff Advances</a></li>
+                {% endif %}
+                
+                {% if is_admin or is_gm or is_accountant %}
+                <li><a href="{{ url_for('payroll') }}">💵 Payroll (Salary)</a></li>
+                {% endif %}
+                
+                {% if is_admin or is_gm or is_site %}
+                <li style="border-bottom: 1px solid rgba(255,255,255,0.1); margin: 5px 0;"></li>
+                <li><a href="{{ url_for('labour') }}">👷 Labour List</a></li>
+                <li><a href="{{ url_for('attendance') }}">🗓️ Labour Attendance</a></li>
+                <li><a href="{{ url_for('attendance_report') }}">📊 Attendance Report</a></li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 8. TAXATION & COMPLIANCE -->
+        {% if can_view_accounts %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['gst_reconciliation', 'gstr1', 'gst_reports'] %}active{% endif %}">
+                <span style="font-size: 18px;">🧾</span> <span class="menu-label" style="margin-left: 10px;">Taxation & GST ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('gst_reports') }}">📊 GST Reports (3B)</a></li>
+                <li><a href="{{ url_for('gst_reconciliation') }}">🔄 GST Reconciliation (2B)</a></li>
+                <li><a href="{{ url_for('gstr1') }}">📤 GSTR-1 Export</a></li>
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 9. REPORTS & ANALYTICS -->
+        {% if can_view_accounts %}
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['reports', 'aging_report', 'dept_performance', 'daily_report'] %}active{% endif %}">
+                <span style="font-size: 18px;">📊</span> <span class="menu-label" style="margin-left: 10px;">Reports ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li><a href="{{ url_for('aging_report') }}">⏳ Aging Report</a></li>
+                <li><a href="{{ url_for('dept_performance') }}">🏢 Dept Performance</a></li>
+                <li><a href="{{ url_for('daily_report') }}">📅 Daily Report</a></li>
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- 10. SYSTEM ADMINISTRATION -->
+        <li class="dropdown">
+            <a href="#" onclick="return false;" class="{% if request.endpoint in ['users', 'delete_user', 'edit_user_role', 'change_password', 'backup', 'parties', 'bulk_import'] %}active{% endif %}">
+                <span style="font-size: 18px;">⚙️</span> <span class="menu-label" style="margin-left: 10px;">System Admin ▾</span>
+            </a>
+            <ul class="dropdown-menu">
+                {% if is_admin or is_gm %}
+                <li><a href="{{ url_for('parties') }}">Party Master</a></li>
+                <li><a href="{{ url_for('bulk_import') }}">Bulk Excel Import</a></li>
+                <li style="border-bottom: 1px solid rgba(255,255,255,0.1); margin: 5px 0;"></li>
+                {% endif %}
+                {% if is_admin %}
+                <li><a href="{{ url_for('users') }}">User Management</a></li>
+                <li><a href="{{ url_for('activity_log') }}">Activity Log</a></li>
+                <li><a href="{{ url_for('backup') }}">Backup Database</a></li>
+                {% endif %}
+                <li><a href="{{ url_for('change_password') }}">Change Password</a></li>
+            </ul>
+        </li>
+    </ul>
+</aside>

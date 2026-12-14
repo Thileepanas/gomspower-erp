@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Import Tally Data{% endblock %}
+{% block page_title %}Import Tally Master Data{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 700px; margin: 0 auto; background: #f9fbfc;">
+    <h3>Upload Tally Data (Excel)</h3>
+    <p style="color: #666; font-size: 14px; margin-bottom: 20px;">
+        <b>Date | Type | Party Name | Category | Invoice / Bill No | Amount</b>
+    </p>
+
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div style="margin-bottom: 20px;">
+            <label>Select Excel File (.xlsx) *</label>
+            <input type="file" name="file" accept=".xlsx, .xls" required style="padding: 10px; width: 100%;">
+        </div>
+        <button type="submit" class="btn btn-green" style="width: 100%; padding: 12px; font-size: 16px;">Import Data</button>
+    </form>
+    
+    <div class="alert warning" style="margin-top: 20px;">
+        <strong>Note: Pls Uplode Date | Type | Party Name | Category | Invoice / Bill No | Amount</strong> 
+    </div>
+</div>
+{% endblock %}

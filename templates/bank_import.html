@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Bank Import{% endblock %}
+{% block page_title %}Bank Statement Import{% endblock %}
+
+{% block content %}
+<style>
+    .upload-card { background: #f9fbfc; margin-bottom: 25px; border: 1px solid #ddd; border-radius: 8px; padding: 20px; }
+    .upload-form { display: flex; gap: 15px; align-items: center; margin-top: 15px; }
+    .file-input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; background: white; width: 100%; }
+    .btn-upload { background: #0d47a1; color: white; border: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .btn-cancel { background: #e31e24; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn-post { background: #176b38; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+    .table-wrap { overflow-x: auto; }
+    .verify-table { width: 100%; min-width: 900px; border-collapse: collapse; }
+    .verify-table th { background: #f1f5f9; padding: 12px; text-align: left; border-bottom: 2px solid #ddd; font-size: 14px; }
+    .verify-table td { padding: 10px; border-bottom: 1px solid #eee; vertical-align: middle; }
+    .form-select { padding: 6px; width: 100%; border: 1px solid #ccc; border-radius: 4px; }
+    .badge-receipt { color: #176b38; font-weight: bold; }
+    .badge-payment { color: #e31e24; font-weight: bold; }
+    .empty-state { text-align: center; padding: 30px; color: #666; font-style: italic; }
+</style>
+
+<div class="upload-card no-print">
+    <h3>Upload Bank Statement</h3>
+    <p style="font-size: 13px; color: #666;">Upload your Axis Bank Excel/CSV file. Ensure it has <b>Transaction Date</b>, <b>Particulars</b>, <b>Debit Amount</b>, and <b>Credit Amount</b> columns.</p>
+    
+    <form method="POST" enctype="multipart/form-data" class="upload-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="file" name="bank_file" accept=".xlsx, .xls, .csv" required class="file-input">
+        <button type="submit" class="btn-upload">Upload & Process</button>
+    </form>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="margin: 0;">2. Verify & Post to Ledger</h3>
+        
+        {% if staging_data %}
+        <form method="POST" action="/bank_import/clear" onsubmit="return confirm('Are you sure you want to cancel? All un-posted entries will be permanently deleted.');" style="margin: 0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-cancel">✖ Cancel & Clear Data</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <p style="font-size: 13px; color: #555; margin-bottom: 20px;">Match the bank transactions with your Projects and Parties before pushing them to the Accounts Ledger.</p>
+    
+    <div class="table-wrap">
+        <table class="verify-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Bank Description</th>
+                    <th>Type</th>
+                    <th>Amount (₹)</th>
+                    <th>Match Project</th>
+                    <th>Match Party</th>
+                    <th>Category</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in staging_data %}
+                <tr>
+                    <form method="POST" action="/bank_post_to_ledger/{{ row.id }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <td>{{ row.trans_date }}</td>
+                        <td><small>{{ row.description }}</small></td>
+                        <td>
+                            {% if row.trans_type == 'Receipt' %}
+                                <span class="badge-receipt">Receipt</span>
+                            {% else %}
+                                <span class="badge-payment">Payment</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ row.amount | inr }}</strong></td>
+                        
+                        <td>
+                            <select name="project_name" class="form-select">
+                                <option value="General">General</option>
+                                {% for p in projects %}
+                                    <option value="{{ p.project_name }}">{{ p.project_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        
+                        <td>
+                            <select name="party_name" class="form-select">
+                                <option value="">-- Select --</option>
+                                {% for p in parties %}
+                                    <option value="{{ p.party_name }}">{{ p.party_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        
+                        <td>
+                            <select name="category" class="form-select">
+                                <option value="Payment">Payment</option>
+                                <option value="Receipt">Receipt</option>
+                                <option value="Bank Charges">Bank Charges</option>
+                                <option value="Salary">Salary</option>
+                                <option value="Subcon">Subcon</option>
+                            </select>
+                        </td>
+                        
+                        <td>
+                            <button type="submit" class="btn-post" onclick="return confirm('Post this entry to ledger?')">Post ✅</button>
+                        </td>
+                    </form>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty-state">No pending bank statements to verify. Please upload a file above.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

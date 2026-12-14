@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}Purchases{% endblock %}
+{% block page_title %}Material Purchases{% endblock %}
+
+{% block content %}
+<style>
+    .item-desc { width: 100%; box-sizing: border-box; font-size: 13px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+    .item-qty { width: 100%; box-sizing: border-box; font-size: 13px; padding: 8px; text-align: center; border: 1px solid #ccc; border-radius: 4px; -moz-appearance: textfield; }
+    .item-rate { width: 100%; box-sizing: border-box; font-size: 13px; padding: 8px; text-align: right; border: 1px solid #ccc; border-radius: 4px; }
+    .item-gst { width: 100%; box-sizing: border-box; font-size: 13px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+    .item-total { font-size: 15px; font-weight: bold; color: #0d47a1; text-align: right; padding: 8px; }
+    .btn-add { background: #176b38; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn-remove { background: #e31e24; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn-edit { background: #ff9800; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; text-decoration: none; display: inline-block; margin-right: 5px; }
+    .btn-delete { background: #e31e24; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; text-decoration: none; display: inline-block; }
+    .calc-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+    .calc-row.total { font-weight: bold; font-size: 18px; color: #176b38; border-top: 1px dashed #ccc; padding-top: 10px; margin-top: 10px; }
+    .round-off-row { color: #6c757d; font-style: italic; font-size: 13px; }
+    
+    @media (max-width: 768px) { .grid-3 { grid-template-columns: 1fr !important; } }
+</style>
+
+<div class="no-print" style="text-align: right; margin-bottom: 15px;">
+    <button onclick="window.print()" class="btn" style="background: #0a2240; padding: 10px 20px; font-size: 15px;">🖨️ Print Purchase List</button>
+</div>
+
+<div class="print-section">
+    <div class="card no-print" style="background: #f9fbfc; margin-bottom: 25px;">
+        <h3 id="form_title">Enter Purchase Invoice (Against PO)</h3>
+
+        <datalist id="material_list">
+            {% for m in materials %}
+                <option value="{{ m['material_name'] | e }}"></option>
+            {% endfor %}
+        </datalist>
+
+        <form method="POST" id="purchaseForm" action="{{ url_for('purchases') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="po_number" id="po_number" value="Multiple">
+            <input type="hidden" name="edit_id" id="edit_id" value="">
+
+            <div class="grid-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                <div style="grid-column: 1 / -1;">
+                    <label style="color: var(--accent-red); font-size: 16px;">Select PO Material *</label>
+                    <select id="po_item_selector" onchange="addPOItem(this)" style="border: 2px solid var(--accent-red); font-weight: bold; width: 100%; padding: 10px; border-radius: 4px;">
+                        <option value="">-- Select PO Item --</option>
+                        {% for item in po_items_list %}
+                            <option value="{{ item['po_item_id'] }}"
+                                    data-poid="{{ item['po_id'] }}"
+                                    data-project="{{ item['project_name'] }}"
+                                    data-vendor="{{ item['vendor_name'] }}"
+                                    data-material="{{ item['material_name'] }}"
+                                    data-qty="{{ item['remaining_qty'] }}"
+                                    data-rate="{{ item['rate'] }}"
+                                    data-unit="{{ item['unit'] }}">
+                                PO #{{ item['po_id'] }} | {{ item['vendor_name'] }} | {{ item['material_name'] }} (Rem: {{ item['remaining_qty'] }} {{ item['unit'] }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label>Project Name *</label>
+                    <input name="project_name" id="project_name" readonly required placeholder="Auto-filled" style="background: #e9ecef; padding: 10px; border: 1px solid #ccc; border-radius: 4px; width: 100%;">
+                </div>
+                <div>
+                    <label>Supplier Name *</label>
+                    <input name="supplier_name" id="supplier_name" readonly required placeholder="Auto-filled" style="background: #e9ecef; padding: 10px; border: 1px solid #ccc; border-radius: 4px; width: 100%;">
+                </div>
+                <div>
+                    <label>Invoice Number *</label>
+                    <input name="invoice_number" id="invoice_number" required placeholder="Enter Vendor's Bill No" style="padding: 10px; border: 1px solid #ccc; border-radius: 4px; width: 100%;">
+                </div>
+                <div>
+                    <label>Invoice Date *</label>
+                    <input type="date" name="invoice_date" id="invoice_date" required style="padding: 10px; border: 1px solid #ccc; border-radius: 4px; width: 100%;">
+                </div>
+            </div>
+
+            <hr style="margin: 20px 0; border-top: 1px dashed #ccc;">
+
+            <h4 style="margin-bottom: 10px; color: var(--primary-blue);">Materials List</h4>
+            <div class="table-wrap" style="background: white; padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
+                <table class="table" id="itemsTable" style="margin: 0; width: 100%; min-width: 800px;">
+                    <thead>
+                        <tr style="background: #f1f5f9;">
+                            <th style="width: 25%;">Material *</th>
+                            <th style="width: 20%;">Description</th>
+                            <th style="width: 10%;">Qty *</th>
+                            <th style="width: 12%;">Rate (₹) *</th>
+                            <th style="width: 10%;">GST %</th>
+                            <th style="width: 13%; text-align: right;">Total (₹)</th>
+                            <th style="width: 10%; text-align: center;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody"></tbody>
+                </table>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 15px; flex-wrap: wrap; gap: 20px;">
+                <div>
+                    <button type="button" onclick="addManualRow()" class="btn-add" style="padding: 10px 15px; font-size: 14px;">+ Add Material Manually</button>
+                </div>
+
+                <!-- ✅ TDS, Retention, Round Off Box மீண்டும் சேர்க்கப்பட்டது -->
+                <div style="width: 380px; background: #f9fbfc; border: 1px solid #ddd; border-radius: 6px; padding: 15px; box-shadow: var(--shadow-sm);">
+                    <div class="calc-row">
+                        <span style="font-weight: 600;">Gross Amount:</span>
+                        <span style="font-weight: bold;">₹ <span id="gross_amt">0.00</span></span>
+                    </div>
+                    <div class="calc-row" style="align-items: center;">
+                        <span style="font-weight: 600; color: #e31e24;">Less: TDS %</span>
+                        <div style="display: flex; align-items: center; gap: 5px;">
+                            <input type="number" name="tds_percent" id="tds_pct" value="2" step="0.01" style="width: 80px; padding: 6px; text-align: right; border: 1px solid #ccc; border-radius: 4px; font-weight: bold;" oninput="calculateNet()">
+                            <span style="min-width: 80px; text-align: right; color: #e31e24;">₹ <span id="tds_amt_display">0.00</span></span>
+                        </div>
+                    </div>
+                    <div class="calc-row" style="align-items: center;">
+                        <span style="font-weight: 600; color: #e31e24;">Less: Retention %</span>
+                        <div style="display: flex; align-items: center; gap: 5px;">
+                            <input type="number" name="retention_percent" id="ret_pct" value="0" step="0.01" style="width: 80px; padding: 6px; text-align: right; border: 1px solid #ccc; border-radius: 4px; font-weight: bold;" oninput="calculateNet()">
+                            <span style="min-width: 80px; text-align: right; color: #e31e24;">₹ <span id="ret_amt_display">0.00</span></span>
+                        </div>
+                    </div>
+                    <div class="calc-row" style="border-top: 1px solid #eee; padding-top: 10px;">
+                        <span style="font-weight: 600;">Net (Before Round):</span>
+                        <span>₹ <span id="net_before_round">0.00</span></span>
+                    </div>
+                    <div class="calc-row round-off-row">
+                        <span>Round Off:</span>
+                        <span id="round_off_display">+ ₹ 0.00</span>
+                    </div>
+                    <div class="calc-row total">
+                        <span>Net Payable:</span>
+                        <span>₹ <span id="net_amt">0.00</span></span>
+                    </div>
+                    <input type="hidden" name="round_off_value" id="round_off_value" value="0">
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button type="submit" id="submitBtn" class="btn" style="flex: 1; background: #0d47a1; font-size: 16px; padding: 12px;">Save Purchase & Send for MD Approval</button>
+                <button type="button" id="cancelBtn" onclick="cancelEdit()" class="btn" style="display: none; background: #6c757d; font-size: 16px; padding: 12px;">Cancel Edit</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Purchase Records Table -->
+    <div class="card">
+        <h3>Purchase Records</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>PO No</th>
+                        <th>Invoice</th>
+                        <th>Date</th>
+                        <th>Project</th>
+                        <th>Supplier</th>
+                        <th>Total (₹)</th>
+                        <th>Status</th>
+                        <th class="no-print">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in purchases %}
+                    <tr>
+                        <td><strong>PO #{{ p['po_number'] or '-' }}</strong></td>
+                        <td>{{ p['invoice_number'] }}</td>
+                        <td>{{ p['invoice_date'] | dateformat }}</td>
+                        <td>{{ p['project_name'] }}</td>
+                        <td>{{ p['supplier_name'] }}</td>
+                        <td><strong>{{ (p['total_amount'] or 0) | inr }}</strong></td>
+                        <td>
+                            {% if p['md_approval'] == 'Approved' %}
+                                <span style="color: green; font-weight: bold;">Approved</span>
+                            {% else %}
+                                <span style="color: #ff9800; font-weight: bold;">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td class="no-print">
+                            <!-- ✅ MD Approve ஆகாதவரைக்கும் Modify & Cancel காட்டப்படும் -->
+                            {% if p['md_approval'] != 'Approved' %}
+                                <button class="btn-edit" onclick="editPurchase('{{ p['id'] }}', '{{ p['invoice_number'] }}', '{{ p['invoice_date'] }}', '{{ p['project_name'] }}', '{{ p['supplier_name'] }}', '{{ p['tds_percent'] or 0 }}', '{{ p['retention_percent'] or 0 }}')">✏️ Modify</button>
+                                
+                                <form method="POST" action="{{ url_for('delete_purchase', id=p['id']) }}" style="display:inline;" onsubmit="return confirm('Are you sure you want to Cancel this Purchase? இது முழுவதுமாக Delete செய்யப்படும்!');">
+                                    <button type="submit" class="btn-delete">❌ Cancel</button>
+                                </form>
+                            {% else %}
+                                <span style="color: #999; font-size: 12px;">Locked (Approved)</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" style="text-align: center; padding: 20px;">No purchase records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function formatINR(num) {
+        return Number(num || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const dateInput = document.getElementById("invoice_date");
+        if (dateInput && !dateInput.value) {
+            dateInput.value = new Date().toISOString().split('T')[0];
+        }
+    });
+
+    function addPOItem(selectElement) {
+        const selected = selectElement.options[selectElement.selectedIndex];
+        if (selected.value !== "") {
+            document.getElementById("po_number").value = selected.getAttribute("data-poid");
+            document.getElementById("project_name").value = selected.getAttribute("data-project");
+            document.getElementById("supplier_name").value = selected.getAttribute("data-vendor");
+            addRow(selected.getAttribute("data-material"), selected.getAttribute("data-qty"), selected.getAttribute("data-rate"), selected.value, selected.getAttribute("data-qty"));
+            selectElement.value = "";
+        }
+    }
+
+    function addRow(material, qty, rate, po_item_id = "", max_qty = 999999) {
+        const tbody = document.getElementById("itemsBody");
+        const newRow = document.createElement("tr");
+        const rateReadonlyAttr = po_item_id ? 'readonly style="background:#e9ecef; color:#333; font-weight:bold;"' : '';
+        newRow.innerHTML = `
+            <td>
+                <input type="text" name="material_name[]" value="${escHtml(material)}" list="material_list" class="item-desc" placeholder="Material name..." required autocomplete="off">
+                <input type="hidden" name="po_item_id[]" class="po-item-id" value="${po_item_id}">
+                <input type="hidden" class="max-qty" value="${max_qty}">
+            </td>
+            <td><input type="text" name="description[]" class="item-desc" placeholder="Remarks"></td>
+            <td><input type="number" name="quantity[]" value="${qty || 1}" step="any" required class="item-qty qty" oninput="validateQty(this.closest('tr'))"></td>
+            <td><input type="number" name="rate[]" value="${rate || 0}" step="any" required class="item-rate rate" ${rateReadonlyAttr}></td>
+            <td>
+                <select name="gst_rate[]" class="item-gst gst">
+                    <option value="0">0%</option>
+                    <option value="5">5%</option>
+                    <option value="12">12%</option>
+                    <option value="18" selected>18%</option>
+                    <option value="28">28%</option>
+                </select>
+            </td>
+            <td class="rowTotal item-total">0.00</td>
+            <td style="text-align: center; white-space: nowrap;">
+                <button type="button" onclick="removeRow(this)" class="btn-remove">X</button>
+            </td>
+        `;
+        tbody.appendChild(newRow);
+        attachEvents(newRow);
+        calculateRow(newRow);
+    }
+
+    function addManualRow() { addRow("", 1, 0, "", 999999); }
+    function removeRow(btn) { btn.closest('tr').remove(); calculateGrandTotal(); }
+
+    function attachEvents(row) {
+        row.querySelector(".qty")?.addEventListener("input", () => calculateRow(row));
+        row.querySelector(".rate")?.addEventListener("input", () => calculateRow(row));
+        row.querySelector(".gst")?.addEventListener("change", () => calculateRow(row));
+    }
+
+    function validateQty(row) {
+        const qtyInput = row.querySelector(".qty");
+        const maxQty = parseFloat(row.querySelector(".max-qty")?.value) || 999999;
+        const qty = parseFloat(qtyInput.value) || 0;
+        
+        if (document.getElementById("edit_id").value === "") {
+            if (qty > maxQty + 0.01) {
+                qtyInput.style.borderColor = "red"; qtyInput.style.backgroundColor = "#ffe6e6"; return false;
+            }
+        }
+        qtyInput.style.borderColor = "#ccc"; qtyInput.style.backgroundColor = ""; return true;
+    }
+
+    function calculateRow(row) {
+        validateQty(row);
+        const qty = parseFloat(row.querySelector(".qty").value) || 0;
+        const rate = parseFloat(row.querySelector(".rate").value) || 0;
+        const gst = parseFloat(row.querySelector(".gst").value) || 0;
+        const basic = qty * rate;
+        const gstAmt = basic * (gst / 100);
+        row.querySelector(".rowTotal").textContent = (basic + gstAmt).toFixed(2);
+        calculateGrandTotal();
+    }
+
+    function calculateGrandTotal() {
+        let grandTotal = 0;
+        document.querySelectorAll("#itemsBody tr").forEach(row => {
+            grandTotal += parseFloat(row.querySelector(".rowTotal").textContent) || 0;
+        });
+        document.getElementById("gross_amt").textContent = formatINR(grandTotal);
+        calculateNet();
+    }
+
+    function calculateNet() {
+        let gross = 0;
+        document.querySelectorAll("#itemsBody tr").forEach(row => {
+            gross += parseFloat(row.querySelector(".rowTotal").textContent) || 0;
+        });
+
+        const tdsPct = parseFloat(document.getElementById("tds_pct").value) || 0;
+        const retPct = parseFloat(document.getElementById("ret_pct").value) || 0;
+
+        const tdsAmt = gross * (tdsPct / 100);
+        const retAmt = gross * (retPct / 100);
+        const netBeforeRound = gross - tdsAmt - retAmt;
+
+        const netRounded = Math.round(netBeforeRound);
+        const roundOff = +(netRounded - netBeforeRound).toFixed(2);
+
+        document.getElementById("tds_amt_display").textContent = formatINR(tdsAmt);
+        document.getElementById("ret_amt_display").textContent = formatINR(retAmt);
+        document.getElementById("net_before_round").textContent = formatINR(netBeforeRound);
+        document.getElementById("net_amt").textContent = formatINR(netRounded);
+
+        const roDisplay = document.getElementById("round_off_display");
+        if (roundOff === 0) {
+            roDisplay.textContent = "₹ 0.00"; roDisplay.style.color = "#6c757d";
+        } else if (roundOff > 0) {
+            roDisplay.textContent = "+ ₹ " + formatINR(roundOff); roDisplay.style.color = "#176b38";
+        } else {
+            roDisplay.textContent = "- ₹ " + formatINR(Math.abs(roundOff)); roDisplay.style.color = "#e31e24";
+        }
+
+        document.getElementById("round_off_value").value = roundOff;
+    }
+
+    // ✅ Edit (Modify) பண்ணும் Function
+    function editPurchase(id, inv, date, project, supplier, tds, ret) {
+        // Form-ஐ Edit Mode-க்கு மாத்துகிறோம்
+        document.getElementById("form_title").innerText = "✏️ Modify Purchase Invoice";
+        document.getElementById("edit_id").value = id;
+        document.getElementById("purchaseForm").action = `/edit_purchase/${id}`; // Route URL மாறுகிறது
+        document.getElementById("submitBtn").innerText = "Update Purchase";
+        document.getElementById("submitBtn").style.background = "#ff9800";
+        document.getElementById("cancelBtn").style.display = "block";
+
+        // பழைய விவரங்களை ஏற்றுகிறோம்
+        document.getElementById("invoice_number").value = inv;
+        document.getElementById("invoice_date").value = date;
+        document.getElementById("project_name").value = project;
+        document.getElementById("supplier_name").value = supplier;
+        document.getElementById("tds_pct").value = tds;
+        document.getElementById("ret_pct").value = ret;
+        document.getElementById("itemsBody").innerHTML = ""; 
+        alert("Invoice details loaded. Please re-add the materials manually.");
+    }
+
+    function cancelEdit() {
+        window.location.reload();
+    }
+    </script>
+{% endblock %}

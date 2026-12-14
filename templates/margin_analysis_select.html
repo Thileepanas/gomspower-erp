@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Margin Analysis{% endblock %}
+{% block page_title %}Select Project for Margin Analysis{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Select a Project</h3>
+    <p style="color: #666; margin-bottom: 20px;">Choose a project to view and edit its BOQ vs Purchase Margin.</p>
+    
+    <div class="table-wrap">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background: #f1f5f9;">
+                    <th style="padding: 10px; text-align: left;">Project Name</th>
+                    <th style="padding: 10px; text-align: left;">Client Name</th>
+                    <th style="padding: 10px; text-align: center;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in projects %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 10px; font-weight: bold;">{{ p.project_name }}</td>
+                    <td style="padding: 10px;">{{ p.client_name }}</td>
+                    <td style="padding: 10px; text-align: center;">
+                        <a href="{{ url_for('margin_analysis', project_name=p.project_name) }}" class="btn" style="background: #0d47a1; padding: 6px 12px; font-size: 13px;">View Margin 📊</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" style="text-align: center; padding: 20px;">No projects found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}Margin Analysis{% endblock %}
+{% block page_title %}BOQ vs Purchase Margin Analysis{% endblock %}
+
+{% block content %}
+<style>
+    .excel-table { 
+        width: 100%; 
+        table-layout: fixed; 
+        border-collapse: collapse; 
+        font-size: 11px;
+        background: white; 
+    }
+    .excel-table th, .excel-table td { 
+        border: 1px solid #ccc; 
+        padding: 3px 2px;
+        text-align: right; 
+        overflow: hidden; 
+        text-overflow: ellipsis; 
+        white-space: nowrap; 
+    }
+    .excel-table th { 
+        background: #f1f5f9; 
+        text-align: center; 
+        font-weight: bold; 
+        font-size: 10px;
+        vertical-align: middle;
+    }
+    .excel-table td.desc { 
+        text-align: left; 
+        white-space: normal; 
+        font-size: 11px;
+    }
+    .excel-table input { 
+        width: 100%; 
+        box-sizing: border-box; 
+        border: 1px solid transparent; 
+        text-align: right; 
+        padding: 2px; 
+        background: #fff9e6; 
+        font-weight: bold; 
+        color: #0d47a1; 
+        font-size: 11px;
+    }
+    .excel-table input:focus { 
+        border: 1px solid #0d47a1; 
+        outline: none; 
+        background: white; 
+    }
+    .readonly-cell { background: #f8f9fa; color: #555; }
+    .margin-col { background: #e8f5e9; font-weight: bold; }
+    .margin-pct-col { background: #e8f5e9; font-weight: bold; }
+    .total-row { background: #e9ecef; font-weight: bold; font-size: 12px; }
+    .margin-row { background: #d4edda; font-weight: bold; color: #155724; font-size: 13px; }
+    .th-group { background: #e2e8f0; }
+    .text-success { color: #176b38 !important; }
+    .text-danger { color: #e31e24 !important; }
+        /* Remove up/down arrows from number inputs */
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+        -webkit-appearance: none; 
+        margin: 0; 
+    }
+    input[type=number] {
+        -moz-appearance: textfield;
+    }
+</style>
+
+<div class="card" style="padding: 10px; margin-bottom: 10px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="margin: 0; font-size: 16px;">Project: {{ project.project_name }}</h3>
+        <button type="submit" form="marginForm" class="btn" style="background: #176b38; padding: 6px 12px; font-size: 12px;">💾 Save Purchase Costs</button>
+    </div>
+
+    <div style="width: 100%; overflow-x: hidden;">
+        <form method="POST" id="marginForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <table class="excel-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2" style="width: 3%;">S.No</th>
+                        <th rowspan="2" style="width: 12%;">Description</th>
+                        <th colspan="5" class="th-group">BOQ Cost (Client)</th>
+                        <th colspan="5" class="th-group" style="background: #fff3cd;">Purchase Cost (Actual)</th>
+                        <th colspan="2" class="th-group" style="background: #d4edda;">Item Margin</th>
+                    </tr>
+                    <tr>
+                        <th style="width: 5%;">Qty</th>
+                        <th style="width: 6%;">Supply Rate</th>
+                        <th style="width: 6%;">Ere Rate</th>
+                        <th style="width: 7%;">Supply Amt</th>
+                        <th style="width: 7%;">Ere Amt</th>
+                        <th style="width: 5%;">Pur Qty</th>
+                        <th style="width: 6%;">Pur Sup Rate</th>
+                        <th style="width: 6%;">Pur Ere Rate</th>
+                        <th style="width: 7%;">Pur Sup Amt</th>
+                        <th style="width: 7%;">Pur Ere Amt</th>
+                        <th style="width: 8%;">Margin Amt</th>
+                        <th style="width: 6%;">Margin %</th>
+                    </tr>
+                </thead>
+                <tbody id="marginBody">
+                    {% for item in boq_items %}
+                    <tr class="item-row">
+                        <td style="text-align: center;">{{ loop.index }}</td>
+                        <td class="desc">{{ item.get('material_name', '') }}</td>
+                        
+                        <!-- BOQ COST -->
+                        <td class="readonly-cell boq-qty" data-val="{{ item.get('quantity', 0) or 0 }}">{{ item.get('quantity', 0) or 0 }}</td>
+                        <td class="readonly-cell boq-sup-rate" data-val="{{ item.get('supply_rate', 0) or 0 }}">{{ item.get('supply_rate', 0) or 0 }}</td>
+                        <td class="readonly-cell boq-ere-rate" data-val="{{ item.get('erection_rate', 0) or 0 }}">{{ item.get('erection_rate', 0) or 0 }}</td>
+                        <td class="readonly-cell boq-sup-amt">{{ ((item.get('quantity', 0) or 0) * (item.get('supply_rate', 0) or 0)) | inr }}</td>
+                        <td class="readonly-cell boq-ere-amt">{{ ((item.get('quantity', 0) or 0) * (item.get('erection_rate', 0) or 0)) | inr }}</td>
+                        
+                        <!-- PURCHASE COST -->
+                        <td>
+                            <input type="hidden" name="item_id[]" value="{{ item.get('id') }}">
+                            <input type="number" name="purchase_qty[]" value="{{ item.get('purchase_qty', 0) or 0 }}" step="0.01" class="pur-qty" oninput="calculateRow(this)">
+                        </td>
+                        <td>
+                            <input type="number" name="purchase_supply_rate[]" value="{{ item.get('purchase_supply_rate', 0) or 0 }}" step="0.01" class="pur-sup-rate" oninput="calculateRow(this)">
+                        </td>
+                        <td>
+                            <input type="number" name="purchase_erection_rate[]" value="{{ item.get('purchase_erection_rate', 0) or 0 }}" step="0.01" class="pur-ere-rate" oninput="calculateRow(this)">
+                        </td>
+                        <td class="readonly-cell pur-sup-amt">0.00</td>
+                        <td class="readonly-cell pur-ere-amt">0.00</td>
+                        
+                        <!-- ITEM MARGIN -->
+                        <td class="margin-col row-margin-amt">0.00</td>
+                        <td class="margin-pct-col row-margin-pct">0.00 %</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                
+                <tfoot>
+                    <tr class="total-row">
+                        <td colspan="5" style="text-align: left;">Sub Total</td>
+                        <td id="boq-sup-total">0.00</td>
+                        <td id="boq-ere-total">0.00</td>
+                        <td colspan="3"></td>
+                        <td id="pur-sup-total">0.00</td>
+                        <td id="pur-ere-total">0.00</td>
+                        <td colspan="2"></td>
+                    </tr>
+                    <tr class="total-row">
+                        <td colspan="5" style="text-align: left;">Total Amount</td>
+                        <td colspan="2" style="text-align: center; color: #0d47a1;" id="boq-grand-total">0.00</td>
+                        <td colspan="3"></td>
+                        <td colspan="2" style="text-align: center; color: #e31e24;" id="pur-grand-total">0.00</td>
+                        <td colspan="2"></td>
+                    </tr>
+                    <tr class="margin-row">
+                        <td colspan="12" style="text-align: left;">Overall Margin Amount (BOQ Total - Purchase Total)</td>
+                        <td colspan="2" style="text-align: center;" id="overall-margin-amount">0.00</td>
+                    </tr>
+                    <tr class="margin-row" style="background: #c3e6cb;">
+                        <td colspan="12" style="text-align: left;">Overall % of Margin</td>
+                        <td colspan="2" style="text-align: center;" id="overall-margin-percent">0.00 %</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function formatINR(num) {
+        return Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function calculateRow(element) {
+        const row = element.closest('tr');
+        
+        // BOQ Values
+        const boqQty = parseFloat(row.querySelector('.boq-qty').getAttribute('data-val')) || 0;
+        const boqSupRate = parseFloat(row.querySelector('.boq-sup-rate').getAttribute('data-val')) || 0;
+        const boqEreRate = parseFloat(row.querySelector('.boq-ere-rate').getAttribute('data-val')) || 0;
+        
+        const boqSupAmt = boqQty * boqSupRate;
+        const boqEreAmt = boqQty * boqEreRate;
+        const boqTotal = boqSupAmt + boqEreAmt;
+
+        // Purchase Values (Inputs)
+        const purQty = parseFloat(row.querySelector('.pur-qty').value) || 0;
+        const purSupRate = parseFloat(row.querySelector('.pur-sup-rate').value) || 0;
+        const purEreRate = parseFloat(row.querySelector('.pur-ere-rate').value) || 0;
+
+        const purSupAmt = purQty * purSupRate;
+        const purEreAmt = purQty * purEreRate;
+        const purTotal = purSupAmt + purEreAmt;
+
+        // Update Purchase Amount Cells
+        row.querySelector('.pur-sup-amt').textContent = formatINR(purSupAmt);
+        row.querySelector('.pur-ere-amt').textContent = formatINR(purEreAmt);
+
+        // Calculate Margin
+        const marginAmt = boqTotal - purTotal;
+        let marginPct = 0;
+        if (boqTotal > 0) {
+            marginPct = (marginAmt / boqTotal) * 100;
+        }
+
+        const amtCell = row.querySelector('.row-margin-amt');
+        const pctCell = row.querySelector('.row-margin-pct');
+
+        amtCell.textContent = formatINR(marginAmt);
+        pctCell.textContent = marginPct.toFixed(2) + ' %';
+
+        // Colour coding
+        if (marginAmt > 0) {
+            amtCell.className = 'margin-col row-margin-amt text-success';
+            pctCell.className = 'margin-pct-col row-margin-pct text-success';
+        } else if (marginAmt < 0) {
+            amtCell.className = 'margin-col row-margin-amt text-danger';
+            pctCell.className = 'margin-pct-col row-margin-pct text-danger';
+        } else {
+            amtCell.className = 'margin-col row-margin-amt';
+            pctCell.className = 'margin-pct-col row-margin-pct';
+        }
+
+        calculateGrandTotals();
+    }
+
+    function calculateGrandTotals() {
+        let boqSupTotal = 0, boqEreTotal = 0;
+        let purSupTotal = 0, purEreTotal = 0;
+
+        document.querySelectorAll('#marginBody .item-row').forEach(row => {
+            // Calculate from text (removes commas before converting to float)
+            boqSupTotal += parseFloat(row.querySelector('.boq-sup-amt').textContent.replace(/,/g, '')) || 0;
+            boqEreTotal += parseFloat(row.querySelector('.boq-ere-amt').textContent.replace(/,/g, '')) || 0;
+            
+            purSupTotal += parseFloat(row.querySelector('.pur-sup-amt').textContent.replace(/,/g, '')) || 0;
+            purEreTotal += parseFloat(row.querySelector('.pur-ere-amt').textContent.replace(/,/g, '')) || 0;
+        });
+
+        const boqGrandTotal = boqSupTotal + boqEreTotal;
+        const purGrandTotal = purSupTotal + purEreTotal;
+
+        // Update totals
+        document.getElementById('boq-sup-total').textContent = formatINR(boqSupTotal);
+        document.getElementById('boq-ere-total').textContent = formatINR(boqEreTotal);
+        document.getElementById('boq-grand-total').textContent = formatINR(boqGrandTotal);
+        
+        document.getElementById('pur-sup-total').textContent = formatINR(purSupTotal);
+        document.getElementById('pur-ere-total').textContent = formatINR(purEreTotal);
+        document.getElementById('pur-grand-total').textContent = formatINR(purGrandTotal);
+
+        // Overall Margin
+        const overallMargin = boqGrandTotal - purGrandTotal;
+        let overallPct = 0;
+        if (boqGrandTotal > 0) {
+            overallPct = (overallMargin / boqGrandTotal) * 100;
+        }
+
+        const overAmtEl = document.getElementById('overall-margin-amount');
+        const overPctEl = document.getElementById('overall-margin-percent');
+
+        overAmtEl.textContent = formatINR(overallMargin);
+        overPctEl.textContent = overallPct.toFixed(2) + ' %';
+
+        if (overallMargin > 0) {
+            overAmtEl.className = 'text-success';
+            overPctEl.className = 'text-success';
+        } else if (overallMargin < 0) {
+            overAmtEl.className = 'text-danger';
+            overPctEl.className = 'text-danger';
+        }
+    }
+
+    // Run calculateRow for all inputs on page load
+    document.addEventListener("DOMContentLoaded", function() {
+        document.querySelectorAll('.pur-qty').forEach(input => {
+            calculateRow(input);
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Bank Reconciliation{% endblock %}
+{% block page_title %}Bank Reconciliation{% endblock %}
+
+{% block content %}
+<div class="card no-print" style="background: #f9fbfc; margin-bottom: 25px;">
+    <h3>Upload Bank Statement</h3>
+    <p style="font-size: 13px; color: #666;">Upload your bank Excel/CSV file. Make sure it has <b>Date</b>, <b>Description</b>, and <b>Amount</b> columns.</p>
+    
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <input type="file" name="bank_file" accept=".xlsx, .xls, .csv" required style="padding: 10px; border: 1px solid #ccc; border-radius: 4px; background: white; width: 100%;">
+            <button type="submit" class="btn" style="background: #0d47a1; white-space: nowrap;">Auto-Match & Reconcile</button>
+        </div>
+    </form>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <!-- Unreconciled Transactions -->
+    <div class="card">
+        <h3 style="color: #e31e24;">Unreconciled Entries</h3>
+        <div class="table-wrap">
+            <table style="width: 100%;">
+                <thead>
+                    <tr style="background: #f1f5f9;">
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Amount (₹)</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in unreconciled %}
+                    <tr>
+                        <td>{{ t.transaction_date | dateformat }}</td>
+                        <td>
+                            <strong>{{ t.description }}</strong><br>
+                            <small style="color: #666;">{{ t.transaction_type }} | {{ t.paid_name }}</small>
+                        </td>
+                        <td><strong>{{ t.amount | inr }}</strong></td>
+                        <td>
+                            <a href="/bank_reconcile_manual/{{ t.id }}" class="btn" style="padding: 5px 10px; font-size: 12px; background: #176b38;">Match ✅</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="text-align: center;">All caught up! No unreconciled entries.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Reconciled Transactions -->
+    <div class="card">
+        <h3 style="color: #176b38;">Reconciled Entries</h3>
+        <div class="table-wrap">
+            <table style="width: 100%;">
+                <thead>
+                    <tr style="background: #f1f5f9;">
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Amount (₹)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in reconciled %}
+                    <tr>
+                        <td>{{ t.transaction_date | dateformat }}</td>
+                        <td>
+                            {{ t.description }}<br>
+                            <small style="color: #666;">{{ t.transaction_type }}</small>
+                        </td>
+                        <td style="color: #176b38;"><strong>{{ t.amount | inr }}</strong></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" style="text-align: center;">No reconciled entries yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+# Query: goms 
+
+34 results - 24 files
+
+app.py:
+   321:     msg['Subject'] = "GOMS ERP - Login OTP"
+   324:     msg.set_content(f"உங்கள் GOMS ERP லாகின் OTP: {otp_code}\n only 2 munits.")
+  3705:     print("GOMS POWER FAB PVT LTD ERP")
+
+static\manifest.json:
+  2:   "name": "GOMS ERP",
+  8:   "description": "GOMS POWER FAB ERP System",
+
+templates\accounts.html:
+  39:         <img src="{{ url_for('static', filename='logo.png') }}" alt="GOMS Logo" style="max-height: 60px;">
+  42:         <h2 style="margin: 0; color: #0a2240;">GOMS POWER FAB Pvt. Ltd.</h2>
+
+templates\base.html:
+  6:     <title>GOMS ERP | {% block title %}{% endblock %}</title>
+
+templates\client_ledger.html:
+  62:         <h2>GOMS POWER FAB Pvt. Ltd</h2>
+
+templates\company_pnl.html:
+  123:         <h2 style="margin: 0; color: #000;">GOMS POWER FAB PVT LTD</h2>
+
+templates\cost_control.html:
+  111:         <h2>GOMS POWER FAB PVT LTD</h2>
+
+templates\dashboard.html:
+  3: {% block page_title %}GOMS Dashboard{% endblock %}
+
+templates\entry.html:
+  300:             <h2 style="margin: 0; color: #000;">GOMS POWER FAB PVT LTD</h2>
+
+templates\labour.html:
+  30:             <img src="{{ url_for('static', filename='logo.png') }}" alt="GOMS Logo" style="max-height: 60px;">
+  33:             <h2 style="margin: 0; color: #0a2240;">GOMS POWER FAB Pvt. Ltd.</h2>
+
+templates\login.html:
+  6:     <title>GOMS | Login</title>
+
+templates\print_bill.html:
+   81:                 <h1>GOMS POWER FAB PVT LTD</h1>
+  219:                 <div class="label">For GOMS POWER FAB PVT LTD</div>
+
+templates\print_indent.html:
+  31:             <h1>GOMS POWER FAB PVT LTD</h1>
+
+templates\print_material_issue.html:
+  54:                 <h1>GOMS POWER FAB PVT LTD</h1>
+
+templates\print_payroll.html:
+  47:                     GOMS POWER FAB PVT LTD
+
+templates\print_po.html:
+   74:                 <h1>GOMS POWER FAB PVT LTD</h1>
+  196:                 <p style="font-weight: bold; margin-bottom: 10px; color: var(--brand-blue);">For GOMS POWER FAB PVT LTD</p>
+
+templates\print_subcon.html:
+   64:                 <h1>GOMS POWER FAB PVT LTD</h1>
+  137:                 <div class="label">For GOMS POWER FAB</div>
+
+templates\reports.html:
+  71:         <h2 style="margin: 0; color: #0a2240;">GOMS POWER FAB Pvt. Ltd.</h2>
+
+templates\stock.html:
+  133:                     <div><img src="{{ url_for('static', filename='logo.png') }}" alt="GOMS Logo" style="max-height: 60px;"></div>
+  135:                         <h2 style="margin: 0; color: #0a2240;">GOMS POWER FAB Pvt. Ltd.</h2>
+
+templates\tender_pnl.html:
+  81:     <h2 style="margin: 0; color: #000;">GOMS POWER FAB PVT LTD</h2>
+
+templates\vendor_ledger.html:
+  65:         <h2>GOMS Electricals Pvt. Ltd</h2>
+
+templates\vendor_report.html:
+  28:         <img src="{{ url_for('static', filename='logo.png') }}" alt="GOMS Logo" style="max-height: 60px;">
+  31:         <h2 style="margin: 0; color: #0a2240;">GOMS POWER FAB Pvt. Ltd.</h2>
+
+templates\verify_otp.html:
+  5:     <title>Verify OTP - GOMS ERP</title>
+
+templates\partials\sidebar.html:
+  12:         <img src="{{ url_for('static', filename='logo.png') }}" alt="GOMS Logo" style="max-width: 100%; height: auto; max-height: 70px; object-fit: contain; transition: 0.3s;">

@@ -1,0 +1,6 @@
+Flask
+pandas
+openpyxl
+gunicorn
+requests
+Flask-WTF==1.2.2
